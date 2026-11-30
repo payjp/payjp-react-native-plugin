@@ -58,3 +58,18 @@ jobs:
       - run: make dependencies-example
       - run: make dependencies-example-ios
 
+
+  build-ios-spm:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn global add react-native-cli
+      - run: make dependencies
+      - run: make dependencies-example
+      - run: cd example && yarn prebuild:ios:spm
+      - run: xcodebuild -project example/ios/PAYJPExample.xcodeproj -scheme PAYJPExample -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
