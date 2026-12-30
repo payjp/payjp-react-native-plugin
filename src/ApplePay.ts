@@ -64,9 +64,6 @@ export type ApplePayAuthorizationOption = {
 
 const { RNPAYApplePay } = NativeModules;
 const applePayEventEmitter = new NativeEventEmitter(RNPAYApplePay);
-const onApplePayProducedTokenSet: Set<OnApplePayProducedToken> = new Set();
-const onApplePayFailedRequestTokenSet: Set<OnApplePayFailedRequestToken> = new Set();
-const onApplePayCompletedSet: Set<OnApplePayCompleted> = new Set();
 
 /**
  * ApplePayが利用可能かどうか
@@ -117,31 +114,10 @@ export const onApplePayUpdate = (observer: {
     onApplePayCompleted?: OnApplePayCompleted;
 }): (() => void) => {
     const { onApplePayProducedToken, onApplePayFailedRequestToken, onApplePayCompleted } = observer;
-    const disconnect = connectApplePayEvent();
-    onApplePayProducedToken && onApplePayProducedTokenSet.add(onApplePayProducedToken);
-    onApplePayFailedRequestToken && onApplePayFailedRequestTokenSet.add(onApplePayFailedRequestToken);
-    onApplePayCompleted && onApplePayCompletedSet.add(onApplePayCompleted);
-    return (): void => {
-        disconnect();
-        onApplePayProducedToken && onApplePayProducedTokenSet.delete(onApplePayProducedToken);
-        onApplePayFailedRequestToken && onApplePayFailedRequestTokenSet.delete(onApplePayFailedRequestToken);
-        onApplePayCompleted && onApplePayCompletedSet.delete(onApplePayCompleted);
-    };
-};
-
-const connectApplePayEvent = (): (() => void) => {
-    const onApplePayProducedToken = applePayEventEmitter.addListener('onApplePayProducedToken', token => {
-        onApplePayProducedTokenSet.forEach(observer => observer(token));
-    });
-    const onApplePayFailedRequestToken = applePayEventEmitter.addListener('onApplePayFailedRequestToken', error => {
-        onApplePayFailedRequestTokenSet.forEach(observer => observer(error));
-    });
-    const onApplePayCompleted = applePayEventEmitter.addListener('onApplePayCompleted', () => {
-        onApplePayCompletedSet.forEach(observer => observer());
-    });
-    return (): void => {
-        onApplePayProducedToken.remove();
-        onApplePayFailedRequestToken.remove();
-        onApplePayCompleted.remove();
-    };
+    const subscriptions = [
+        applePayEventEmitter.addListener('onApplePayProducedToken', token => onApplePayProducedToken?.(token)),
+        applePayEventEmitter.addListener('onApplePayFailedRequestToken', error => onApplePayFailedRequestToken?.(error)),
+        applePayEventEmitter.addListener('onApplePayCompleted', () => onApplePayCompleted?.()),
+    ];
+    return (): void => subscriptions.forEach(subscription => subscription.remove());
 };
