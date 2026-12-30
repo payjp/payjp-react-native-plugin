@@ -71,9 +71,6 @@ type CardFormOption = {
 
 const { RNPAYCardForm } = NativeModules;
 const cardFormEventEmitter = new NativeEventEmitter(RNPAYCardForm);
-const onCardFormCanceledSet: Set<OnCardFormCanceled> = new Set();
-const onCardFormCompletedSet: Set<OnCardFormCompleted> = new Set();
-const onCardFormProducedTokenSet: Set<OnCardFormProducedToken> = new Set();
 
 /**
  * カードフォームを開始します。
@@ -154,31 +151,10 @@ export const onCardFormUpdate = (observer: {
     onCardFormProducedToken: OnCardFormProducedToken;
 }): (() => void) => {
     const { onCardFormCanceled, onCardFormCompleted, onCardFormProducedToken } = observer;
-    const unsubscribeNative = connectCardForm();
-    onCardFormCanceled && onCardFormCanceledSet.add(onCardFormCanceled);
-    onCardFormCompleted && onCardFormCompletedSet.add(onCardFormCompleted);
-    onCardFormProducedToken && onCardFormProducedTokenSet.add(onCardFormProducedToken);
-    return (): void => {
-        unsubscribeNative();
-        onCardFormCanceled && onCardFormCanceledSet.delete(onCardFormCanceled);
-        onCardFormCompleted && onCardFormCompletedSet.delete(onCardFormCompleted);
-        onCardFormProducedToken && onCardFormProducedTokenSet.delete(onCardFormProducedToken);
-    };
-};
-
-const connectCardForm = (): (() => void) => {
-    const onCardFormCanceled = cardFormEventEmitter.addListener('onCardFormCanceled', () => {
-        onCardFormCanceledSet.forEach(observer => observer());
-    });
-    const onCardFormCompleted = cardFormEventEmitter.addListener('onCardFormCompleted', () => {
-        onCardFormCompletedSet.forEach(observer => observer());
-    });
-    const onCardFormProducedToken = cardFormEventEmitter.addListener('onCardFormProducedToken', token => {
-        onCardFormProducedTokenSet.forEach(observer => observer(token));
-    });
-    return (): void => {
-        onCardFormCanceled.remove();
-        onCardFormCompleted.remove();
-        onCardFormProducedToken.remove();
-    };
+    const subscriptions = [
+        cardFormEventEmitter.addListener('onCardFormCanceled', () => onCardFormCanceled?.()),
+        cardFormEventEmitter.addListener('onCardFormCompleted', () => onCardFormCompleted?.()),
+        cardFormEventEmitter.addListener('onCardFormProducedToken', token => onCardFormProducedToken?.(token)),
+    ];
+    return (): void => subscriptions.forEach(subscription => subscription.remove());
 };
